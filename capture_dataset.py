@@ -20,6 +20,12 @@ def parse_args() -> argparse.Namespace:
         default="auto",
         help="Camera backend on Windows. 'auto' tries dshow first.",
     )
+    parser.add_argument(
+        "--side",
+        choices=["left", "right"],
+        default="left",
+        help="Save only the left or right half so training matches the web app pipeline.",
+    )
     return parser.parse_args()
 
 
@@ -38,10 +44,11 @@ def clear_label_folder(folder: Path) -> int:
     return removed
 
 
-def draw_overlay(frame, label: str, recording: bool, saved_count: int) -> None:
+def draw_overlay(frame, label: str, recording: bool, saved_count: int, side: str) -> None:
     lines = [
         "Vision Instrument Dataset Capture",
         f"label: {label}",
+        f"side: {side}",
         f"recording: {'ON' if recording else 'OFF'}",
         f"saved: {saved_count}",
         "keys: 1-7 label, space record, c clear, q quit",
@@ -51,6 +58,35 @@ def draw_overlay(frame, label: str, recording: bool, saved_count: int) -> None:
         scale = 0.9 if idx == 0 else 0.7
         cv2.putText(frame, line, (18, y), cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 2, cv2.LINE_AA)
         y += 36
+
+
+def draw_guides(frame, active_side: str) -> None:
+    width = frame.shape[1]
+    height = frame.shape[0]
+    half = width // 2
+    left_color = (80, 200, 120) if active_side == "left" else (200, 200, 200)
+    right_color = (80, 200, 120) if active_side == "right" else (200, 200, 200)
+    cv2.rectangle(frame, (0, 0), (half, height), left_color, 2)
+    cv2.rectangle(frame, (half, 0), (width, height), right_color, 2)
+    cv2.putText(frame, "Left capture zone", (18, height - 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, left_color, 2, cv2.LINE_AA)
+    cv2.putText(
+        frame,
+        "Right capture zone",
+        (half + 18, height - 24),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.7,
+        right_color,
+        2,
+        cv2.LINE_AA,
+    )
+
+
+def extract_capture_region(frame, side: str):
+    _, width = frame.shape[:2]
+    half = width // 2
+    if side == "left":
+        return frame[:, :half]
+    return frame[:, half:]
 
 
 def backend_candidates(backend: str) -> list[tuple[str, int | None]]:
@@ -104,6 +140,7 @@ def main() -> None:
     saved_count = 0
 
     print(f"Camera backend: {backend_name}")
+    print(f"Capture side: {args.side}")
     print("Keys: 1-7 label, space record, c clear current folder, q quit.")
 
     try:
@@ -118,16 +155,18 @@ def main() -> None:
             frame = cv2.flip(frame, 1)
             preview = frame.copy()
             shade = preview.copy()
-            cv2.rectangle(shade, (0, 0), (preview.shape[1], 170), (0, 0, 0), -1)
+            cv2.rectangle(shade, (0, 0), (preview.shape[1], 200), (0, 0, 0), -1)
             preview = cv2.addWeighted(shade, 0.55, preview, 0.45, 0)
-            draw_overlay(preview, label, recording, saved_count)
+            draw_overlay(preview, label, recording, saved_count, args.side)
+            draw_guides(preview, args.side)
             cv2.imshow("dataset-capture", preview)
 
             if recording and frame_index % max(1, args.interval) == 0:
                 folder = args.output_root / label
                 ensure_dir(folder)
                 filename = folder / f"{int(time.time() * 1000)}_{saved_count:05d}.jpg"
-                cv2.imwrite(str(filename), frame)
+                capture_region = extract_capture_region(frame, args.side)
+                cv2.imwrite(str(filename), capture_region)
                 saved_count += 1
 
             frame_index += 1

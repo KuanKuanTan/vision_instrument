@@ -19,6 +19,7 @@ const keySelect = document.getElementById("key");
 const instrumentSelect = document.getElementById("instrument");
 const leftOverrideSelect = document.getElementById("leftOverride");
 const rightOverrideSelect = document.getElementById("rightOverride");
+const mirrorCanvas = document.createElement("canvas");
 
 let stream = null;
 let pollTimer = null;
@@ -124,26 +125,52 @@ function stopLiveAudio() {
   clearVoices();
 }
 
-function drawSide(canvas, sourceX, sourceWidth, statusNode, label) {
-  const context = canvas.getContext("2d");
+function drawMirroredFrame() {
   const width = video.videoWidth || 960;
   const height = video.videoHeight || 720;
+  const context = mirrorCanvas.getContext("2d");
+
+  mirrorCanvas.width = width;
+  mirrorCanvas.height = height;
+  context.save();
+  context.clearRect(0, 0, width, height);
+  context.translate(width, 0);
+  context.scale(-1, 1);
+  context.filter = "grayscale(100%) contrast(115%)";
+  context.drawImage(video, 0, 0, width, height);
+  context.restore();
+
+  return mirrorCanvas;
+}
+
+function drawSide(canvas, sourceX, sourceWidth, statusNode, label, sourceCanvas) {
+  const context = canvas.getContext("2d");
+  const height = sourceCanvas.height;
+
   canvas.width = sourceWidth;
   canvas.height = height;
-  context.filter = "grayscale(100%) contrast(115%)";
-  context.drawImage(video, sourceX, 0, sourceWidth, height, 0, 0, sourceWidth, height);
+  context.clearRect(0, 0, sourceWidth, height);
+  context.drawImage(sourceCanvas, sourceX, 0, sourceWidth, height, 0, 0, sourceWidth, height);
   statusNode.textContent = label;
   return canvas.toDataURL("image/jpeg", 0.92);
 }
 
 function captureSides() {
   if (!stream || !video.videoWidth || !video.videoHeight) {
-    throw new Error("攝影機尚未準備完成。");
+    throw new Error("Camera is not ready yet.");
   }
-  const width = video.videoWidth;
-  const half = Math.floor(width / 2);
-  const leftImage = drawSide(leftCanvas, 0, half, leftStatus, "辨識中");
-  const rightImage = drawSide(rightCanvas, half, width - half, rightStatus, "辨識中");
+
+  const mirroredFrame = drawMirroredFrame();
+  const half = Math.floor(mirroredFrame.width / 2);
+  const leftImage = drawSide(leftCanvas, 0, half, leftStatus, "Left hand", mirroredFrame);
+  const rightImage = drawSide(
+    rightCanvas,
+    half,
+    mirroredFrame.width - half,
+    rightStatus,
+    "Right hand",
+    mirroredFrame
+  );
   return { leftImage, rightImage };
 }
 
@@ -167,16 +194,16 @@ async function pollPrediction() {
 
     const payload = await response.json();
     if (!response.ok) {
-      throw new Error(payload.detail || "辨識失敗。");
+      throw new Error(payload.detail || "Prediction failed.");
     }
 
     summary.textContent = payload.summary;
     chordName.textContent = payload.chord_name;
-    liveState.textContent = "即時演奏中";
+    liveState.textContent = "Running";
     playChord(payload.midi_notes, payload.instrument);
   } catch (error) {
     summary.textContent = error.message;
-    liveState.textContent = "錯誤";
+    liveState.textContent = "Error";
   } finally {
     inFlight = false;
   }
@@ -189,7 +216,7 @@ async function startLive() {
     await audioContext.resume();
   }
   if (pollTimer) return;
-  liveState.textContent = "啟動中";
+  liveState.textContent = "Starting";
   await pollPrediction();
   pollTimer = window.setInterval(pollPrediction, 250);
 }
@@ -200,19 +227,19 @@ function stopLive() {
     pollTimer = null;
   }
   stopLiveAudio();
-  leftStatus.textContent = "待機";
-  rightStatus.textContent = "待機";
-  liveState.textContent = "已停止";
+  leftStatus.textContent = "Idle";
+  rightStatus.textContent = "Idle";
+  liveState.textContent = "Stopped";
 }
 
 startCameraButton.addEventListener("click", async () => {
   try {
     await startCamera();
-    summary.textContent = "攝影機已準備完成。左手放左半邊，右手放右半邊。";
-    liveState.textContent = "攝影機就緒";
+    summary.textContent = "Camera is ready. Place your left and right hands in the marked areas.";
+    liveState.textContent = "Camera ready";
   } catch (error) {
-    summary.textContent = `攝影機錯誤：${error.message}`;
-    liveState.textContent = "錯誤";
+    summary.textContent = `Camera start failed: ${error.message}`;
+    liveState.textContent = "Error";
   }
 });
 
@@ -221,7 +248,7 @@ startLiveButton.addEventListener("click", async () => {
     await startLive();
   } catch (error) {
     summary.textContent = error.message;
-    liveState.textContent = "錯誤";
+    liveState.textContent = "Error";
   }
 });
 

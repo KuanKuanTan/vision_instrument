@@ -182,6 +182,10 @@ canvas {
   filter: grayscale(1) contrast(1.1);
 }
 
+video {
+  transform: scaleX(-1);
+}
+
 .button-row {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;

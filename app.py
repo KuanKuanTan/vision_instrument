@@ -75,6 +75,7 @@ def decode_data_url(data_url: str) -> np.ndarray:
 def preprocess_image(image: np.ndarray) -> torch.Tensor:
     pil = Image.fromarray(image).convert("L").resize((64, 64))
     normalized = np.asarray(pil, dtype=np.float32) / 255.0
+    normalized = (normalized - 0.5) / 0.5
     return torch.from_numpy(normalized).unsqueeze(0).unsqueeze(0)
 
 
