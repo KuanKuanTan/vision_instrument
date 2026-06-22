@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Local tools
+.vscode/
+
+# Model outputs
+models/*.pt
+models/*.pth
+
+# Large local dataset
+dataset/
+
+# OS files
+.DS_Store
+Thumbs.db

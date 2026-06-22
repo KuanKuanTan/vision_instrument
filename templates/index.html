@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vision Instrument</title>
+    <link rel="stylesheet" href="/static/app.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="hero">
+        <p class="eyebrow">VISION INSTRUMENT</p>
+        <h1>連續手勢和弦演奏。</h1>
+        <p class="lede">
+          左手放在左半邊，右手放在右半邊。
+          系統會持續辨識左右手，不需要手動拍照或送出。
+        </p>
+      </section>
+
+      <section class="panel controls">
+        <div class="control-row">
+          <label>
+            <span>調性</span>
+            <select id="key"></select>
+          </label>
+          <label>
+            <span>樂器</span>
+            <select id="instrument"></select>
+          </label>
+          <label>
+            <span>左手手動覆蓋</span>
+            <select id="leftOverride"></select>
+          </label>
+          <label>
+            <span>右手手動覆蓋</span>
+            <select id="rightOverride"></select>
+          </label>
+        </div>
+      </section>
+
+      <section class="grid">
+        <article class="panel camera-card">
+          <div class="card-head">
+            <h2>即時攝影機</h2>
+            <div class="pill">左手 | 右手</div>
+          </div>
+          <div class="stage">
+            <video id="video" autoplay playsinline muted></video>
+            <div class="guide guide-left"><span>左手區域｜和弦級數 1-7</span></div>
+            <div class="guide guide-right"><span>右手區域｜代號 1=major 2=m 3=7 4=maj7 5=sus4 6=dim 7=aug</span></div>
+          </div>
+          <div class="button-row">
+            <button id="startCamera" class="ghost">開啟攝影機</button>
+            <button id="startLive" class="primary">開始即時演奏</button>
+            <button id="stopLive">停止</button>
+          </div>
+        </article>
+
+        <article class="panel snapshot-card">
+          <div class="snapshot-head">
+            <h2>左手畫面</h2>
+            <span id="leftStatus">待機</span>
+          </div>
+          <canvas id="leftCanvas" width="320" height="240"></canvas>
+        </article>
+
+        <article class="panel snapshot-card">
+          <div class="snapshot-head">
+            <h2>右手畫面</h2>
+            <span id="rightStatus">待機</span>
+          </div>
+          <canvas id="rightCanvas" width="320" height="240"></canvas>
+          <div class="hint-box">
+            <p class="hint-title">右手提示</p>
+            <p>右手負責和弦代號。</p>
+            <p>1=major 2=m 3=7 4=maj7 5=sus4 6=dim 7=aug</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel action-panel">
+        <div class="meta-row">
+          <div>
+            <p class="meta-label">目前和弦</p>
+            <p id="chordName" class="chord-name">--</p>
+          </div>
+          <div>
+            <p class="meta-label">狀態</p>
+            <p id="liveState" class="live-state">待機</p>
+          </div>
+        </div>
+        <pre id="summary">先開啟攝影機，再開始即時演奏。</pre>
+      </section>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+  </html>
