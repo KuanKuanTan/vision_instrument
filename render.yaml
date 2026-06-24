@@ -1,0 +1,5 @@
+services:
+  - type: web
+    name: vision-instrument
+    runtime: docker
+    plan: free
