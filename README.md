@@ -1,13 +1,20 @@
 # Vision Instrument
 
-This project captures hand-sign images, trains a CNN classifier, and uses the predicted gestures to build chords for a simple music interface.
+This project recognizes hand signs and uses them to build chords for a simple music interface.
+
+It now includes two recognition paths:
+
+- `app.py`: MediaPipe landmark-based version
+- `cnn_app.py`: CNN-based version
 
 ## Project structure
 
 ```text
 vision-instrument/
   app.py
+  cnn_app.py
   capture_dataset.py
+  mediapipe_gesture.py
   model.py
   train_cnn.py
   shrink_dataset.py
@@ -31,6 +38,14 @@ Right-hand mapping:
 - `5` = `sus4`
 - `6` = `dim`
 - `7` = `aug`
+
+## Instruments
+
+- `Piano`: brighter struck-key synth
+- `Organ`: layered sine harmonics with sustained body
+- `Guitar`: short plucked envelope
+- `EPiano`: softer electric-piano style tone
+- `Pad`: slow ambient synth pad
 
 ## Install
 
@@ -69,6 +84,14 @@ python train_cnn.py --data-dir dataset_small --output models/gesture_cnn.pt
 
 ```bash
 python app.py
+```
+
+Open `http://127.0.0.1:8000`
+
+## Run the CNN version
+
+```bash
+python cnn_app.py
 ```
 
 Open `http://127.0.0.1:8000`

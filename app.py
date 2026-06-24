@@ -6,14 +6,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import torch
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from PIL import Image
 
-from model import GESTURE_LABELS, decode_prediction, load_model
+from mediapipe_gesture import MediaPipeGestureRecognizer
 
 
 QUALITIES = {
@@ -27,7 +26,7 @@ QUALITIES = {
 }
 
 KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-INSTRUMENTS = ["Piano", "Guitar"]
+INSTRUMENTS = ["Piano", "Organ", "Guitar", "EPiano", "Pad"]
 NOTE_NAMES = KEYS
 MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
 CHORD_INTERVALS = {
@@ -56,10 +55,17 @@ class PredictRequest(BaseModel):
     right_override: str = "Auto"
 
 
-MODEL_PATH = Path("models") / "gesture_cnn.pt"
-MODEL, HAS_WEIGHTS = load_model(MODEL_PATH)
+RECOGNIZER = MediaPipeGestureRecognizer()
+STATIC_VERSION = str(
+    int(
+        max(
+            Path("static/app.css").stat().st_mtime,
+            Path("static/app.js").stat().st_mtime,
+        )
+    )
+)
 
-app = FastAPI(title="Vision Instrument")
+app = FastAPI(title="Vision Instrument MediaPipe")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
@@ -72,22 +78,16 @@ def decode_data_url(data_url: str) -> np.ndarray:
     return np.asarray(image, dtype=np.uint8)
 
 
-def preprocess_image(image: np.ndarray) -> torch.Tensor:
-    pil = Image.fromarray(image).convert("L").resize((64, 64))
-    normalized = np.asarray(pil, dtype=np.float32) / 255.0
-    normalized = (normalized - 0.5) / 0.5
-    return torch.from_numpy(normalized).unsqueeze(0).unsqueeze(0)
+def predict_hand_sign(image: np.ndarray) -> HandPrediction:
+    prediction = RECOGNIZER.predict(image)
+    return HandPrediction(label=int(prediction.label), confidence=float(prediction.confidence))
 
 
-def predict_hand_sign(image: np.ndarray, side: str) -> HandPrediction:
-    if not HAS_WEIGHTS:
-        raise FileNotFoundError(f"Missing CNN weights: {MODEL_PATH}")
-
-    tensor = preprocess_image(image)
-    with torch.no_grad():
-        logits = MODEL(tensor)
-        label, confidence = decode_prediction(logits, GESTURE_LABELS)
-    return HandPrediction(label=int(label), confidence=float(confidence))
+def try_predict_hand_sign(image: np.ndarray) -> tuple[HandPrediction | None, str | None]:
+    try:
+        return predict_hand_sign(image), None
+    except Exception as exc:
+        return None, str(exc)
 
 
 def note_to_midi(key: str, degree: int) -> int:
@@ -107,7 +107,11 @@ def build_chord_midi_notes(root_midi: int, quality: str) -> list[int]:
 
 @app.get("/", response_class=HTMLResponse)
 def home() -> str:
-    return Path("templates/index.html").read_text(encoding="utf-8")
+    template = Path("templates/index.html").read_text(encoding="utf-8")
+    return (
+        template.replace("__APP_MODE__", "mediapipe")
+        .replace("__ASSET_VERSION__", STATIC_VERSION)
+    )
 
 
 @app.post("/predict")
@@ -120,33 +124,52 @@ def predict(payload: PredictRequest) -> dict[str, object]:
 
         left_image = decode_data_url(payload.left_image)
         right_image = decode_data_url(payload.right_image)
-        left_pred = predict_hand_sign(left_image, "left")
-        right_pred = predict_hand_sign(right_image, "right")
+        left_pred, left_error = try_predict_hand_sign(left_image)
+        right_pred, right_error = try_predict_hand_sign(right_image)
 
-        left_value = int(payload.left_override) if payload.left_override != "Auto" else left_pred.label
-        right_value = int(payload.right_override) if payload.right_override != "Auto" else right_pred.label
+        left_value = int(payload.left_override) if payload.left_override != "Auto" else (
+            left_pred.label if left_pred else None
+        )
+        right_value = int(payload.right_override) if payload.right_override != "Auto" else (
+            right_pred.label if right_pred else None
+        )
 
-        quality = QUALITIES[right_value]
-        chord_name = build_chord_name(payload.key, left_value, quality)
-        root_midi = note_to_midi(payload.key, left_value)
-        midi_notes = build_chord_midi_notes(root_midi, quality)
+        chord_name = "--"
+        midi_notes: list[int] = []
+        can_build_chord = left_value is not None and right_value is not None
+        if can_build_chord:
+            quality = QUALITIES[right_value]
+            chord_name = build_chord_name(payload.key, left_value, quality)
+            root_midi = note_to_midi(payload.key, left_value)
+            midi_notes = build_chord_midi_notes(root_midi, quality)
+        else:
+            quality = ""
+
+        left_confidence_text = f" (mp {left_pred.confidence:.2f})" if left_pred else ""
+        right_quality_text = f" -> {quality or 'major'}" if right_value is not None else ""
+        right_confidence_text = f" (mp {right_pred.confidence:.2f})" if right_pred else ""
+        left_status_text = left_error or "ok"
+        right_status_text = right_error or "ok"
 
         return {
             "summary": (
-                f"左手和弦級數: {left_value} (cnn {left_pred.confidence:.2f})\n"
-                f"右手代號編號: {right_value} -> {quality or 'major'} (cnn {right_pred.confidence:.2f})\n"
-                f"目前調性: {payload.key} major\n"
-                f"目前樂器: {payload.instrument}\n"
-                f"目前和弦: {chord_name}"
+                f"Left degree: {left_value if left_value is not None else '--'}"
+                f"{left_confidence_text}\n"
+                f"Right quality: {right_value if right_value is not None else '--'}"
+                f"{right_quality_text}{right_confidence_text}\n"
+                f"Key: {payload.key} major\n"
+                f"Instrument: {payload.instrument}\n"
+                f"Chord: {chord_name}\n"
+                f"Left status: {left_status_text}\n"
+                f"Right status: {right_status_text}"
             ),
             "chord_name": chord_name,
             "instrument": payload.instrument,
             "left_value": left_value,
             "right_value": right_value,
             "midi_notes": midi_notes,
+            "ready": can_build_chord,
         }
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

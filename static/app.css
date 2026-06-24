@@ -179,6 +179,11 @@ canvas {
   border-radius: 18px;
   background: #0f0f0f;
   border: 1px solid rgba(255, 255, 255, 0.05);
+  filter: none;
+}
+
+body[data-app-mode="cnn"] video,
+body[data-app-mode="cnn"] canvas {
   filter: grayscale(1) contrast(1.1);
 }
 
