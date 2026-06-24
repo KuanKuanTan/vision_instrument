@@ -1,10 +1,11 @@
 :root {
-  --bg: #f5f5f0;
-  --panel: rgba(255, 255, 255, 0.74);
-  --line: rgba(0, 0, 0, 0.12);
-  --text: #111111;
-  --muted: #555555;
-  --shadow: 0 24px 80px rgba(0, 0, 0, 0.08);
+  --bg: #050505;
+  --panel: #101010;
+  --panel-soft: #171717;
+  --line: rgba(255, 255, 255, 0.14);
+  --text: #f5f5f5;
+  --muted: #b7b7b7;
+  --shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
 }
 
 * {
@@ -16,10 +17,10 @@ body {
   min-height: 100vh;
   color: var(--text);
   background:
-    radial-gradient(circle at top left, rgba(0, 0, 0, 0.08), transparent 32%),
-    radial-gradient(circle at bottom right, rgba(0, 0, 0, 0.06), transparent 28%),
-    linear-gradient(135deg, #fafaf7 0%, #ecece7 100%);
-  font-family: Georgia, "Times New Roman", serif;
+    radial-gradient(circle at top left, rgba(255, 255, 255, 0.06), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(255, 255, 255, 0.04), transparent 24%),
+    linear-gradient(180deg, #030303 0%, #0d0d0d 100%);
+  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
 
 .shell {
@@ -34,14 +35,15 @@ body {
 
 .eyebrow {
   margin: 0 0 10px;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.22em;
   font-size: 12px;
   color: var(--muted);
 }
 
-h1, h2 {
+h1,
+h2 {
   margin: 0;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 h1 {
@@ -62,7 +64,7 @@ h1 {
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--panel);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(12px);
   box-shadow: var(--shadow);
 }
 
@@ -82,8 +84,7 @@ label span {
   display: block;
   margin-bottom: 8px;
   font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
@@ -91,8 +92,8 @@ select,
 button {
   width: 100%;
   border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0b0b0b;
   color: var(--text);
   padding: 14px 18px;
   font: inherit;
@@ -108,8 +109,8 @@ button:hover {
 }
 
 button.primary {
-  background: #101010;
-  color: #f7f7f4;
+  background: #f5f5f5;
+  color: #0b0b0b;
 }
 
 button.ghost {
@@ -151,20 +152,19 @@ button.ghost {
   padding: 14px 16px;
   border-radius: 18px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.52);
+  background: var(--panel-soft);
 }
 
 .hint-title {
   margin: 0 0 8px;
   font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
 .hint-box p {
   margin: 0;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 .hint-box p + p {
@@ -178,13 +178,8 @@ canvas {
   object-fit: cover;
   border-radius: 18px;
   background: #0f0f0f;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   filter: none;
-}
-
-body[data-app-mode="cnn"] video,
-body[data-app-mode="cnn"] canvas {
-  filter: grayscale(1) contrast(1.1);
 }
 
 video {
@@ -202,7 +197,7 @@ video {
   position: absolute;
   inset: 0 auto 0 0;
   width: 50%;
-  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
   pointer-events: none;
 }
 
@@ -211,23 +206,34 @@ video {
   right: 0;
 }
 
-.guide span {
+.guide-card {
   position: absolute;
   top: 12px;
   left: 12px;
-  display: inline-block;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.4);
+  max-width: min(220px, calc(100% - 24px));
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.58);
   color: #fafaf7;
   font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  line-height: 1.45;
 }
 
-.guide-right span {
+.guide-right .guide-card {
   left: auto;
   right: 12px;
+}
+
+.guide-card p {
+  margin: 0;
+}
+
+.guide-card p + p {
+  margin-top: 4px;
+}
+
+.guide-title {
+  font-weight: 700;
 }
 
 .pill {
@@ -236,8 +242,7 @@ video {
   border: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .meta-row {
@@ -250,8 +255,7 @@ video {
 .meta-label {
   margin: 0 0 8px;
   font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
@@ -259,6 +263,7 @@ video {
 .live-state {
   margin: 0;
   font-size: clamp(24px, 3vw, 42px);
+  font-weight: 700;
 }
 
 pre {
@@ -266,15 +271,19 @@ pre {
   padding: 18px;
   border-radius: 18px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--panel-soft);
   white-space: pre-wrap;
-  font-family: "Courier New", monospace;
-  line-height: 1.5;
+  font-family: "Noto Sans Mono", "Consolas", monospace;
+  line-height: 1.6;
 }
 
 @media (max-width: 980px) {
   .control-row,
   .grid {
     grid-template-columns: 1fr;
+  }
+
+  .guide-card {
+    max-width: calc(100% - 24px);
   }
 }

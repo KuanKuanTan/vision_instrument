@@ -1,6 +1,13 @@
 const KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const INSTRUMENTS = ["Piano", "Organ", "Guitar", "EPiano", "Pad"];
 const OVERRIDES = ["Auto", "1", "2", "3", "4", "5", "6", "7"];
+const INSTRUMENT_LABELS = {
+  Piano: "鋼琴",
+  Organ: "管風琴",
+  Guitar: "吉他",
+  EPiano: "電鋼琴",
+  Pad: "合成鋪底",
+};
 
 const video = document.getElementById("video");
 const startCameraButton = document.getElementById("startCamera");
@@ -20,7 +27,6 @@ const instrumentSelect = document.getElementById("instrument");
 const leftOverrideSelect = document.getElementById("leftOverride");
 const rightOverrideSelect = document.getElementById("rightOverride");
 const mirrorCanvas = document.createElement("canvas");
-const appMode = document.body.dataset.appMode || "cnn";
 
 let stream = null;
 let pollTimer = null;
@@ -96,7 +102,7 @@ function fillSelect(select, options, defaultValue) {
   for (const value of options) {
     const option = document.createElement("option");
     option.value = value;
-    option.textContent = value;
+    option.textContent = select === instrumentSelect ? (INSTRUMENT_LABELS[value] || value) : value;
     if (value === defaultValue) option.selected = true;
     select.appendChild(option);
   }
@@ -264,7 +270,7 @@ function drawMirroredFrame() {
   context.clearRect(0, 0, width, height);
   context.translate(width, 0);
   context.scale(-1, 1);
-  context.filter = appMode === "cnn" ? "grayscale(100%) contrast(115%)" : "none";
+  context.filter = "none";
   context.drawImage(video, 0, 0, width, height);
   context.restore();
 
@@ -322,16 +328,16 @@ async function pollPrediction() {
 
     const payload = await response.json();
     if (!response.ok) {
-      throw new Error(payload.detail || "Prediction failed.");
+      throw new Error(payload.detail || "辨識失敗。");
     }
 
     summary.textContent = payload.summary;
     chordName.textContent = payload.chord_name;
-    liveState.textContent = payload.ready ? "Running" : "Waiting";
+    liveState.textContent = payload.ready ? "辨識中" : "等待中";
     playChord(payload.midi_notes, payload.instrument);
   } catch (error) {
     summary.textContent = error.message;
-    liveState.textContent = "Error";
+    liveState.textContent = "錯誤";
   } finally {
     inFlight = false;
   }
@@ -344,7 +350,7 @@ async function startLive() {
     await audioContext.resume();
   }
   if (pollTimer) return;
-  liveState.textContent = "Starting";
+  liveState.textContent = "啟動中";
   await pollPrediction();
   pollTimer = window.setInterval(pollPrediction, 250);
 }
@@ -355,19 +361,19 @@ function stopLive() {
     pollTimer = null;
   }
   stopLiveAudio();
-  leftStatus.textContent = "Idle";
-  rightStatus.textContent = "Idle";
-  liveState.textContent = "Stopped";
+  leftStatus.textContent = "待機";
+  rightStatus.textContent = "待機";
+  liveState.textContent = "已停止";
 }
 
 startCameraButton.addEventListener("click", async () => {
   try {
     await startCamera();
-    summary.textContent = "Camera is ready. Place your left and right hands in the marked areas.";
-    liveState.textContent = "Camera ready";
+    summary.textContent = "攝影機已啟動。請把左手放在左半邊，右手放在右半邊。";
+    liveState.textContent = "攝影機已就緒";
   } catch (error) {
-    summary.textContent = `Camera start failed: ${error.message}`;
-    liveState.textContent = "Error";
+    summary.textContent = `攝影機啟動失敗：${error.message}`;
+    liveState.textContent = "錯誤";
   }
 });
 
@@ -376,7 +382,7 @@ startLiveButton.addEventListener("click", async () => {
     await startLive();
   } catch (error) {
     summary.textContent = error.message;
-    liveState.textContent = "Error";
+    liveState.textContent = "錯誤";
   }
 });
 

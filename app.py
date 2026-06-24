@@ -22,7 +22,7 @@ QUALITIES = {
     4: "maj7",
     5: "sus4",
     6: "dim",
-    7: "aug",
+    7: "V6",
 }
 
 KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -36,7 +36,6 @@ CHORD_INTERVALS = {
     "maj7": [0, 4, 7, 11],
     "sus4": [0, 5, 7],
     "dim": [0, 3, 6],
-    "aug": [0, 4, 8],
 }
 
 
@@ -105,13 +104,19 @@ def build_chord_midi_notes(root_midi: int, quality: str) -> list[int]:
     return [root_midi + interval for interval in CHORD_INTERVALS[quality]]
 
 
+def build_v6_chord(key: str) -> tuple[str, list[int]]:
+    dominant_index = (KEYS.index(key) + MAJOR_SCALE[4]) % 12
+    third_index = (dominant_index + 4) % 12
+    fifth_index = (dominant_index + 7) % 12
+    chord_name = f"{NOTE_NAMES[dominant_index]}/{NOTE_NAMES[third_index]}"
+    midi_notes = [60 + third_index, 60 + fifth_index, 72 + dominant_index]
+    return chord_name, midi_notes
+
+
 @app.get("/", response_class=HTMLResponse)
 def home() -> str:
     template = Path("templates/index.html").read_text(encoding="utf-8")
-    return (
-        template.replace("__APP_MODE__", "mediapipe")
-        .replace("__ASSET_VERSION__", STATIC_VERSION)
-    )
+    return template.replace("__ASSET_VERSION__", STATIC_VERSION)
 
 
 @app.post("/predict")
@@ -139,9 +144,12 @@ def predict(payload: PredictRequest) -> dict[str, object]:
         can_build_chord = left_value is not None and right_value is not None
         if can_build_chord:
             quality = QUALITIES[right_value]
-            chord_name = build_chord_name(payload.key, left_value, quality)
-            root_midi = note_to_midi(payload.key, left_value)
-            midi_notes = build_chord_midi_notes(root_midi, quality)
+            if quality == "V6":
+                chord_name, midi_notes = build_v6_chord(payload.key)
+            else:
+                chord_name = build_chord_name(payload.key, left_value, quality)
+                root_midi = note_to_midi(payload.key, left_value)
+                midi_notes = build_chord_midi_notes(root_midi, quality)
         else:
             quality = ""
 
